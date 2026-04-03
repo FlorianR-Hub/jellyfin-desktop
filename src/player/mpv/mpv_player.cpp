@@ -192,6 +192,11 @@ bool MpvPlayer::init(const char* hwdec, PreInitHook preInitHook) {
     // Discard audio output if no audio device could be opened
     // Prevents blocking/crashes on audio errors (like jellyfin-desktop)
     mpv_set_option_string(mpv_, "audio-fallback-to-null", "yes");
+    
+    // OSD configuration
+    mpv_set_option_string(mpv_, "osd-level", "1"); // Enable OSD
+    mpv_set_option_string(mpv_, "osd-bar", "no");
+    mpv_set_option_string(mpv_, "osd-bar-align-y", "0.9"); // Position at bottom
 
     if (preInitHook) {
         preInitHook(mpv_);
@@ -297,12 +302,30 @@ void MpvPlayer::seek(double seconds) {
     std::string time_str = std::to_string(seconds);
     const char* cmd[] = {"seek", time_str.c_str(), "absolute", nullptr};
     mpv_command_async(mpv_, 0, cmd);
+    
+    // Show OSD message for seek (libmpv requires explicit show-text command)
+    // Format: HH:MM:SS
+    int total_secs = static_cast<int>(seconds);
+    int hours = total_secs / 3600;
+    int mins = (total_secs % 3600) / 60;
+    int secs = total_secs % 60;
+    char time_buf[64];
+    snprintf(time_buf, sizeof(time_buf), "%02d:%02d:%02d", hours, mins, secs);
+    
+    const char* osd_cmd[] = {"show-text", time_buf, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setVolume(int volume) {
     if (!mpv_) return;
     double vol = static_cast<double>(volume);
     mpv_set_property_async(mpv_, 0, "volume", MPV_FORMAT_DOUBLE, &vol);
+    
+    // Show OSD for volume change
+    char vol_buf[64];
+    snprintf(vol_buf, sizeof(vol_buf), "Volume: %d%%", volume);
+    const char* osd_cmd[] = {"show-text", vol_buf, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setMuted(bool muted) {
@@ -314,6 +337,12 @@ void MpvPlayer::setMuted(bool muted) {
 void MpvPlayer::setSpeed(double speed) {
     if (!mpv_) return;
     mpv_set_property_async(mpv_, 0, "speed", MPV_FORMAT_DOUBLE, &speed);
+    
+    // Show OSD for speed change
+    char speed_buf[64];
+    snprintf(speed_buf, sizeof(speed_buf), "Speed: %.1fx", speed);
+    const char* osd_cmd[] = {"show-text", speed_buf, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setNormalizationGain(double gainDb) {

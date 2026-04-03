@@ -179,6 +179,9 @@ void App::OnContextCreated(CefRefPtr<CefBrowser> browser,
     frame->ExecuteJavaScript(embedded_js.at("mpv-video-player.js"), frame->GetURL(), 0);
     frame->ExecuteJavaScript(embedded_js.at("mpv-audio-player.js"), frame->GetURL(), 0);
     frame->ExecuteJavaScript(embedded_js.at("input-plugin.js"), frame->GetURL(), 0);
+    
+    // Inject jellyfin-web patches for custom shortcuts and timeout adjustments
+    frame->ExecuteJavaScript(embedded_js.at("jellyfin-web-patch.js"), frame->GetURL(), 0);
 }
 
 bool App::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
