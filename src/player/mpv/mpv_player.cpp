@@ -304,15 +304,38 @@ void MpvPlayer::seek(double seconds) {
     mpv_command_async(mpv_, 0, cmd);
     
     // Show OSD message for seek (libmpv requires explicit show-text command)
-    // Format: HH:MM:SS
-    int total_secs = static_cast<int>(seconds);
-    int hours = total_secs / 3600;
-    int mins = (total_secs % 3600) / 60;
-    int secs = total_secs % 60;
-    char time_buf[64];
-    snprintf(time_buf, sizeof(time_buf), "%02d:%02d:%02d", hours, mins, secs);
+    // Format: HH:MM:SS / HH:MM:SS (XX%)
     
-    const char* osd_cmd[] = {"show-text", time_buf, "1000", nullptr};
+    // Get total duration
+    double duration = 0.0;
+    mpv_get_property(mpv_, "duration", MPV_FORMAT_DOUBLE, &duration);
+    
+    // Format current position
+    int current_secs = static_cast<int>(seconds);
+    int curr_hours = current_secs / 3600;
+    int curr_mins = (current_secs % 3600) / 60;
+    int curr_secs = current_secs % 60;
+    
+    // Format total duration
+    int total_secs = static_cast<int>(duration);
+    int total_hours = total_secs / 3600;
+    int total_mins = (total_secs % 3600) / 60;
+    int total_secs_mod = total_secs % 60;
+    
+    // Calculate percentage
+    int percentage = 0;
+    if (duration > 0) {
+        percentage = static_cast<int>((seconds / duration) * 100.0);
+    }
+    
+    // Build OSD message
+    char osd_msg[128];
+    snprintf(osd_msg, sizeof(osd_msg), "%02d:%02d:%02d / %02d:%02d:%02d (%d%%)",
+             curr_hours, curr_mins, curr_secs,
+             total_hours, total_mins, total_secs_mod,
+             percentage);
+    
+    const char* osd_cmd[] = {"show-text", osd_msg, "1000", nullptr};
     mpv_command_async(mpv_, 0, osd_cmd);
 }
 
