@@ -2075,6 +2075,9 @@ int main(int argc, char* argv[]) {
                 } else if (cmd.cmd == "media_notify_rate") {
                     // Ignored — mpv's speed property observation is authoritative
                     (void)cmd.intArg;
+                } else if (cmd.cmd == "mpv_command") {
+                    // Execute arbitrary mpv command from JavaScript
+                    mpv->executeCommand(cmd.url);
                 } else if (cmd.cmd == "media_seeked") {
                     // Ignored — mpv's seeking property observation handles this
                     (void)cmd.intArg;

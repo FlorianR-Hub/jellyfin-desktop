@@ -147,6 +147,7 @@ void App::OnContextCreated(CefRefPtr<CefBrowser> browser,
     jmpNative->SetValue("notifyArtwork", CefV8Value::CreateFunction("notifyArtwork", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
     jmpNative->SetValue("notifyQueueChange", CefV8Value::CreateFunction("notifyQueueChange", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
     jmpNative->SetValue("notifyRateChange", CefV8Value::CreateFunction("notifyRateChange", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
+    jmpNative->SetValue("mpvCommand", CefV8Value::CreateFunction("mpvCommand", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
     jmpNative->SetValue("setClipboard", CefV8Value::CreateFunction("setClipboard", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
     jmpNative->SetValue("getClipboard", CefV8Value::CreateFunction("getClipboard", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
     jmpNative->SetValue("appExit", CefV8Value::CreateFunction("appExit", handler), V8_PROPERTY_ATTRIBUTE_READONLY);
@@ -179,6 +180,9 @@ void App::OnContextCreated(CefRefPtr<CefBrowser> browser,
     frame->ExecuteJavaScript(embedded_js.at("mpv-video-player.js"), frame->GetURL(), 0);
     frame->ExecuteJavaScript(embedded_js.at("mpv-audio-player.js"), frame->GetURL(), 0);
     frame->ExecuteJavaScript(embedded_js.at("input-plugin.js"), frame->GetURL(), 0);
+    
+    // Inject jellyfin-web patches for custom shortcuts and timeout adjustments
+    frame->ExecuteJavaScript(embedded_js.at("jellyfin-web-patch.js"), frame->GetURL(), 0);
 }
 
 bool App::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
@@ -429,6 +433,17 @@ bool NativeV8Handler::Execute(const CefString& name,
             LOG_DEBUG(LOG_CEF, "V8 notifyRateChange: %.2f", rate);
             CefRefPtr<CefProcessMessage> msg = CefProcessMessage::Create("notifyRateChange");
             msg->GetArgumentList()->SetDouble(0, rate);
+            browser_->GetMainFrame()->SendProcessMessage(PID_BROWSER, msg);
+        }
+        return true;
+    }
+
+    if (name == "mpvCommand") {
+        if (arguments.size() >= 1 && arguments[0]->IsString()) {
+            std::string cmd = arguments[0]->GetStringValue().ToString();
+            LOG_DEBUG(LOG_CEF, "V8 mpvCommand: %s", cmd.c_str());
+            CefRefPtr<CefProcessMessage> msg = CefProcessMessage::Create("mpvCommand");
+            msg->GetArgumentList()->SetString(0, cmd);
             browser_->GetMainFrame()->SendProcessMessage(PID_BROWSER, msg);
         }
         return true;

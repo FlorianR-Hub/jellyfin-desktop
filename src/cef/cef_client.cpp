@@ -407,6 +407,10 @@ bool Client::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         // We'll decode this in main.cpp
         on_player_msg_("media_notify_rate", "", static_cast<int>(rate * 1000000), "");
         return true;
+    } else if (name == "mpvCommand") {
+        std::string cmd = args->GetString(0);
+        on_player_msg_("mpv_command", cmd, 0, "");
+        return true;
     } else if (name == "setClipboard") {
         return handleSetClipboard(args);
     } else if (name == "getClipboard") {
@@ -809,13 +813,17 @@ void Client::redo() {
 }
 
 void Client::goBack() {
-    auto b = browser();
-    if (b) b->GoBack();
+    // Instead of browser navigation, send mpv chapter navigation command
+    if (on_player_msg_) {
+        on_player_msg_("mpv_command", "add chapter -1", 0, "");
+    }
 }
 
 void Client::goForward() {
-    auto b = browser();
-    if (b) b->GoForward();
+    // Instead of browser navigation, send mpv chapter navigation command
+    if (on_player_msg_) {
+        on_player_msg_("mpv_command", "add chapter 1", 0, "");
+    }
 }
 
 void Client::resize(int width, int height, int physical_w, int physical_h) {

@@ -3,6 +3,7 @@
 #include <mpv/render.h>
 #include <clocale>
 #include <cmath>
+#include <sstream>
 #include "logging.h"
 
 MpvPlayer::MpvPlayer() = default;
@@ -192,6 +193,11 @@ bool MpvPlayer::init(const char* hwdec, PreInitHook preInitHook) {
     // Discard audio output if no audio device could be opened
     // Prevents blocking/crashes on audio errors (like jellyfin-desktop)
     mpv_set_option_string(mpv_, "audio-fallback-to-null", "yes");
+    
+    // OSD configuration
+    mpv_set_option_string(mpv_, "osd-level", "1"); // Enable OSD
+    mpv_set_option_string(mpv_, "osd-bar", "no");
+    mpv_set_option_string(mpv_, "osd-bar-align-y", "0.9"); // Position at bottom
 
     if (preInitHook) {
         preInitHook(mpv_);
@@ -297,12 +303,53 @@ void MpvPlayer::seek(double seconds) {
     std::string time_str = std::to_string(seconds);
     const char* cmd[] = {"seek", time_str.c_str(), "absolute", nullptr};
     mpv_command_async(mpv_, 0, cmd);
+    
+    // Show OSD message for seek (libmpv requires explicit show-text command)
+    // Format: HH:MM:SS / HH:MM:SS (XX%)
+    
+    // Get total duration
+    double duration = 0.0;
+    mpv_get_property(mpv_, "duration", MPV_FORMAT_DOUBLE, &duration);
+    
+    // Format current position
+    int current_secs = static_cast<int>(seconds);
+    int curr_hours = current_secs / 3600;
+    int curr_mins = (current_secs % 3600) / 60;
+    int curr_secs = current_secs % 60;
+    
+    // Format total duration
+    int total_secs = static_cast<int>(duration);
+    int total_hours = total_secs / 3600;
+    int total_mins = (total_secs % 3600) / 60;
+    int total_secs_mod = total_secs % 60;
+    
+    // Calculate percentage
+    int percentage = 0;
+    if (duration > 0) {
+        percentage = static_cast<int>((seconds / duration) * 100.0);
+    }
+    
+    // Build OSD message
+    char osd_msg[128];
+    snprintf(osd_msg, sizeof(osd_msg), "%02d:%02d:%02d / %02d:%02d:%02d (%d%%)",
+             curr_hours, curr_mins, curr_secs,
+             total_hours, total_mins, total_secs_mod,
+             percentage);
+    
+    const char* osd_cmd[] = {"show-text", osd_msg, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setVolume(int volume) {
     if (!mpv_) return;
     double vol = static_cast<double>(volume);
     mpv_set_property_async(mpv_, 0, "volume", MPV_FORMAT_DOUBLE, &vol);
+    
+    // Show OSD for volume change
+    char vol_buf[64];
+    snprintf(vol_buf, sizeof(vol_buf), "Volume: %d%%", volume);
+    const char* osd_cmd[] = {"show-text", vol_buf, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setMuted(bool muted) {
@@ -314,6 +361,12 @@ void MpvPlayer::setMuted(bool muted) {
 void MpvPlayer::setSpeed(double speed) {
     if (!mpv_) return;
     mpv_set_property_async(mpv_, 0, "speed", MPV_FORMAT_DOUBLE, &speed);
+    
+    // Show OSD for speed change
+    char speed_buf[64];
+    snprintf(speed_buf, sizeof(speed_buf), "Speed: %.1fx", speed);
+    const char* osd_cmd[] = {"show-text", speed_buf, "1000", nullptr};
+    mpv_command_async(mpv_, 0, osd_cmd);
 }
 
 void MpvPlayer::setNormalizationGain(double gainDb) {
@@ -354,6 +407,29 @@ void MpvPlayer::setAudioTrack(int aid) {
 void MpvPlayer::setAudioDelay(double seconds) {
     if (!mpv_) return;
     mpv_set_property_async(mpv_, 0, "audio-delay", MPV_FORMAT_DOUBLE, &seconds);
+}
+
+void MpvPlayer::executeCommand(const std::string& cmd) {
+    if (!mpv_) return;
+    
+    // Parse simple command string (e.g., "add chapter -1")
+    std::vector<std::string> tokens;
+    std::string token;
+    std::istringstream stream(cmd);
+    while (stream >> token) {
+        tokens.push_back(token);
+    }
+    
+    if (tokens.empty()) return;
+    
+    // Convert to C-style array for mpv
+    std::vector<const char*> args;
+    for (const auto& t : tokens) {
+        args.push_back(t.c_str());
+    }
+    args.push_back(nullptr);
+    
+    mpv_command_async(mpv_, 0, args.data());
 }
 
 double MpvPlayer::getPosition() const {

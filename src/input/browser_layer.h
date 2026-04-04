@@ -44,6 +44,7 @@ public:
                         receiver_->sendMouseClick(x, y, true, btn, click_count_, mods);
                         break;
                     }
+                    // Mouse back/forward buttons for chapter navigation
                     case SDL_BUTTON_X1: receiver_->goBack(); break;
                     case SDL_BUTTON_X2: receiver_->goForward(); break;
                 }
