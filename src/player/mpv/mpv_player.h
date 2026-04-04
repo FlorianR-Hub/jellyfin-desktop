@@ -55,6 +55,7 @@ public:
     void setSubtitleTrack(int sid);
     void setAudioTrack(int aid);
     void setAudioDelay(double seconds);
+    void executeCommand(const std::string& cmd);  // Execute arbitrary mpv command (e.g., "add chapter -1")
 
     // State queries
     double getPosition() const;

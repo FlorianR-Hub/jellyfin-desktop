@@ -3,6 +3,7 @@
 #include <mpv/render.h>
 #include <clocale>
 #include <cmath>
+#include <sstream>
 #include "logging.h"
 
 MpvPlayer::MpvPlayer() = default;
@@ -406,6 +407,29 @@ void MpvPlayer::setAudioTrack(int aid) {
 void MpvPlayer::setAudioDelay(double seconds) {
     if (!mpv_) return;
     mpv_set_property_async(mpv_, 0, "audio-delay", MPV_FORMAT_DOUBLE, &seconds);
+}
+
+void MpvPlayer::executeCommand(const std::string& cmd) {
+    if (!mpv_) return;
+    
+    // Parse simple command string (e.g., "add chapter -1")
+    std::vector<std::string> tokens;
+    std::string token;
+    std::istringstream stream(cmd);
+    while (stream >> token) {
+        tokens.push_back(token);
+    }
+    
+    if (tokens.empty()) return;
+    
+    // Convert to C-style array for mpv
+    std::vector<const char*> args;
+    for (const auto& t : tokens) {
+        args.push_back(t.c_str());
+    }
+    args.push_back(nullptr);
+    
+    mpv_command_async(mpv_, 0, args.data());
 }
 
 double MpvPlayer::getPosition() const {
