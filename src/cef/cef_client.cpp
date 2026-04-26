@@ -431,8 +431,26 @@ bool CefLayer::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser, CefRefPtr
         if (browser_) {
             auto frame = focused_or_main(browser_);
             switch (cmd) {
-            case MENU_ID_BACK: browser_->GoBack(); break;
-            case MENU_ID_FORWARD: browser_->GoForward(); break;
+            case MENU_ID_BACK:
+                // Use mpv chapter navigation instead of browser back
+                if (message_handler_) {
+                    auto msg = CefProcessMessage::Create("mpvCommand");
+                    msg->GetArgumentList()->SetString(0, "add chapter -1");
+                    message_handler_(msg->GetName().ToString(), msg->GetArgumentList(), browser);
+                } else {
+                    browser_->GoBack();
+                }
+                break;
+            case MENU_ID_FORWARD:
+                // Use mpv chapter navigation instead of browser forward
+                if (message_handler_) {
+                    auto msg = CefProcessMessage::Create("mpvCommand");
+                    msg->GetArgumentList()->SetString(0, "add chapter 1");
+                    message_handler_(msg->GetName().ToString(), msg->GetArgumentList(), browser);
+                } else {
+                    browser_->GoForward();
+                }
+                break;
             case MENU_ID_RELOAD: browser_->Reload(); break;
             case MENU_ID_RELOAD_NOCACHE: browser_->ReloadIgnoreCache(); break;
             case MENU_ID_STOPLOAD: browser_->StopLoad(); break;

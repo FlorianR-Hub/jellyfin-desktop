@@ -346,7 +346,7 @@ void App::OnContextCreated(CefRefPtr<CefBrowser> browser,
         "saveServerUrl", "navigateMain", "dismissOverlay", "checkServerConnectivity", "cancelServerConnectivity",
         "notifyMetadata", "notifyPosition", "notifySeek",
         "notifyPlaybackState", "notifyArtwork", "notifyQueueChange",
-        "notifyRateChange",
+        "notifyRateChange", "mpvCommand",
         "appExit", "setSettingValue", "themeColor",
         "setOsdVisible", "setCursorVisible", "toggleFullscreen",
         "menuItemSelected", "menuDismissed", "overlayFadeComplete",
@@ -381,6 +381,9 @@ void App::OnContextCreated(CefRefPtr<CefBrowser> browser,
     shim_str += embedded_js.at("client-settings.js");
     shim_str += '\n';
     shim_str += embedded_js.at("context-menu.js");
+    shim_str += '\n';
+    // Custom patches for jellyfin-web (shortcuts, timeouts, etc.)
+    shim_str += embedded_js.at("jellyfin-web-patch.js");
     frame->ExecuteJavaScript(shim_str, frame->GetURL(), 0);
 }
 

@@ -180,8 +180,13 @@ private:
         setenv("MPVBUNDLE", "true", 1);
 #endif
 
-        // Disable OSD/OSC — CEF overlay handles all UI
-        SetOptionString("osd-level", "0");
+        // Enable OSD for track/chapter changes (CEF overlay handles main UI)
+        SetOptionString("osd-level", "1");  // Show OSD messages
+        SetOptionString("osd-bar", "no");   // Disable progress bar
+        SetOptionString("osd-margin-x", "20");   // Margin from edges  
+        SetOptionString("osd-margin-y", "20");   // Margin from edges
+        SetOptionString("osd-align-x", "left");  // Left align
+        SetOptionString("osd-align-y", "top");   // Top align
         SetOptionString("osc", "no");
         SetOptionString("display-tags", "");
 
@@ -259,20 +264,6 @@ private:
         return c;
     }
 
-    void CommandAsync(const std::vector<std::string>& args) {
-        const char** c = BuildCommandArray(args);
-        if (!c) return;
-        mpv_command_async(handle_, 0, c);
-        delete[] c;
-    }
-
-    void Command(const std::vector<std::string>& args) {
-        const char** c = BuildCommandArray(args);
-        if (!c) return;
-        mpv_command(handle_, c);
-        delete[] c;
-    }
-
     // Common commands as convenience methods
     void LoadFileAsync(const std::string& path) {
         CommandAsync({"loadfile", path});
@@ -292,6 +283,34 @@ private:
 
     void CyclePauseAsync() {
         CommandAsync({"cycle", "pause"});
+    }
+
+public:
+
+    // =====================================================================
+    // Generic command execution
+    // =====================================================================
+
+    /**
+     * Execute an arbitrary mpv command asynchronously.
+     * @param args Command with arguments (e.g., {"add", "chapter", "-1"})
+     */
+    void CommandAsync(const std::vector<std::string>& args) {
+        const char** c = BuildCommandArray(args);
+        if (!c) return;
+        mpv_command_async(handle_, 0, c);
+        delete[] c;
+    }
+
+    /**
+     * Execute an arbitrary mpv command synchronously.
+     * @param args Command with arguments (e.g., {"cycle", "audio"})
+     */
+    void Command(const std::vector<std::string>& args) {
+        const char** c = BuildCommandArray(args);
+        if (!c) return;
+        mpv_command(handle_, c);
+        delete[] c;
     }
 
 public:

@@ -1,6 +1,7 @@
 #include "web_browser.h"
 #include "browsers.h"
 #include <cmath>
+#include <sstream>
 #include "../common.h"
 #include "../settings.h"
 #include "logging.h"
@@ -118,7 +119,10 @@ bool WebBrowser::handleMessage(const std::string& name,
         double pos = getIntArg(args, 0) / 1000.0;
         g_mpv.SeekAbsolute(pos);
     } else if (name == "playerSetVolume") {
-        g_mpv.SetVolume(getIntArg(args, 0));
+        int vol = getIntArg(args, 0);
+        // Use osd-msg to show volume OSD
+        std::vector<std::string> cmd = {"osd-msg", "set", "volume", std::to_string(vol)};
+        g_mpv.CommandAsync(cmd);
     } else if (name == "playerSetMuted") {
         g_mpv.SetMuted(args->GetBool(0));
     } else if (name == "playerSetSpeed") {
@@ -187,6 +191,41 @@ bool WebBrowser::handleMessage(const std::string& name,
         int posMs = getIntArg(args, 0);
         if (g_media_session)
             g_media_session->emitSeeked(static_cast<int64_t>(posMs) * 1000);
+    } else if (name == "mpvCommand") {
+        // Execute arbitrary mpv command from JavaScript
+        std::string cmd = args->GetString(0).ToString();
+        LOG_INFO(LOG_CEF, "mpvCommand: {}", cmd.c_str());
+        
+        // Parse command string into tokens, handling quoted strings
+        // e.g., show-text "hello world" 2000 -> ["show-text", "hello world", "2000"]
+        std::vector<std::string> tokens;
+        std::string token;
+        bool in_quotes = false;
+        
+        for (size_t i = 0; i < cmd.size(); i++) {
+            char c = cmd[i];
+            
+            if (c == '"') {
+                in_quotes = !in_quotes;
+            } else if (std::isspace(c) && !in_quotes) {
+                if (!token.empty()) {
+                    tokens.push_back(token);
+                    token.clear();
+                }
+            } else {
+                token += c;
+            }
+        }
+        if (!token.empty()) {
+            tokens.push_back(token);
+        }
+        
+        if (!tokens.empty()) {
+            LOG_INFO(LOG_CEF, "mpvCommand parsed {} tokens", tokens.size());
+            g_mpv.CommandAsync(tokens);
+        } else {
+            LOG_WARN(LOG_CEF, "mpvCommand: empty command");
+        }
     } else if (name == "setCursorVisible") {
         g_platform.set_cursor(args->GetBool(0) ? CT_POINTER : CT_NONE);
     } else if (name == "appExit") {

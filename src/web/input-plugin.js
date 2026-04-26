@@ -210,6 +210,7 @@
         setupEvents(pm) {
             console.log('[Media] Setting up playbackManager events');
             const self = this;
+            window._jmpPlaybackManager = pm;
 
             window.Events.on(pm, 'playbackstart', (e, player) => {
                 console.log('[Media] playbackstart event, player:', !!player);
